@@ -1,0 +1,60 @@
+{
+  "name": "yinpin-audio-reviewer",
+  "version": "1.0.0",
+  "description": "专业音频审稿桌面工具 - 支持波形显示、标注、导出",
+  "main": "main.js",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:renderer\" \"npm run dev:main\"",
+    "dev:renderer": "vite",
+    "dev:main": "electron .",
+    "build": "npm run build:renderer && npm run build:main",
+    "build:renderer": "vite build",
+    "build:main": "electron-builder",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "audio",
+    "review",
+    "annotation",
+    "electron",
+    "react"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "wavesurfer.js": "^7.7.15",
+    "@wavesurfer/react": "^1.0.7",
+    "uuid": "^9.0.1",
+    "lucide-react": "^0.365.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.67",
+    "@types/react-dom": "^18.2.22",
+    "@vitejs/plugin-react": "^4.2.1",
+    "concurrently": "^8.2.2",
+    "electron": "^29.1.5",
+    "electron-builder": "^24.13.3",
+    "vite": "^5.2.7"
+  },
+  "build": {
+    "appId": "com.yinpin.audio-reviewer",
+    "productName": "音频审稿工具",
+    "directories": {
+      "output": "dist-electron"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "dist/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "assets/icon.ico"
+    }
+  }
+}
