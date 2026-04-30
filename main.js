@@ -31,8 +31,8 @@ function createWindow() {
   console.log('[Main] 开发模式:', isDev);
 
   if (isDev) {
-    console.log('[Main] 加载开发服务器: http://localhost:5173');
-    mainWindow.loadURL('http://localhost:5173');
+    console.log('[Main] 加载开发服务器: http://localhost:4000');
+    mainWindow.loadURL('http://localhost:4000');
     mainWindow.webContents.openDevTools();
   } else {
     console.log('[Main] 加载打包文件');

@@ -367,6 +367,7 @@ function App() {
             onRegionClick={handleRegionClick}
             selectedRegion={selectedRegion}
             setSelectedRegion={setSelectedRegion}
+            onError={setError}
           />
 
           <PlayerControls
