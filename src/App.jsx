@@ -3,6 +3,7 @@ import WaveSurfer from 'wavesurfer.js';
 import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.js';
 import { v4 as uuidv4 } from 'uuid';
 import { ANNOTATION_TYPES, SEVERITY_LEVELS, formatTime, formatDuration, PLAYBACK_RATES } from './types';
+import electronAPI, { isElectron } from './utils/electron';
 import TitleBar from './components/TitleBar';
 import Sidebar from './components/Sidebar';
 import Waveform from './components/Waveform';
@@ -23,25 +24,68 @@ function App() {
   const [selectedRegion, setSelectedRegion] = useState(null);
   const [waveformReady, setWaveformReady] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   const wavesurferRef = useRef(null);
   const regionsRef = useRef(null);
 
   const handleLoadAudio = useCallback(async () => {
+    console.log('[App] handleLoadAudio 被调用');
+    console.log('[App] electronAPI 是否可用:', !!electronAPI);
+    console.log('[App] isElectron:', isElectron());
+    
     setIsLoading(true);
+    setError(null);
+    
     try {
-      const filePath = await window.electronAPI.selectAudioFile();
-      if (filePath) {
-        setAudioFile(filePath);
-        const url = `file://${filePath.replace(/\\/g, '/')}`;
+      const result = await electronAPI.selectAudioFile();
+      console.log('[App] selectAudioFile 返回:', result);
+      
+      if (result) {
+        let audioFilePath = null;
+        let audioFileName = null;
+        let url = null;
+        
+        if (typeof result === 'string') {
+          audioFilePath = result;
+          audioFileName = result.split(/[/\\]/).pop();
+          url = `file://${result.replace(/\\/g, '/')}`;
+        } else if (result instanceof File) {
+          audioFileName = result.name;
+          url = URL.createObjectURL(result);
+        } else if (result && result.path) {
+          audioFilePath = result.path;
+          audioFileName = result.name || result.path.split(/[/\\]/).pop();
+          
+          if (isElectron() && electronAPI.getAudioFileUrl) {
+            const urlResult = await electronAPI.getAudioFileUrl(audioFilePath);
+            console.log('[App] getAudioFileUrl 返回:', urlResult);
+            if (urlResult && urlResult.success) {
+              url = urlResult.url;
+            } else {
+              url = `file://${audioFilePath.replace(/\\/g, '/')}`;
+            }
+          } else {
+            url = `file://${audioFilePath.replace(/\\/g, '/')}`;
+          }
+        }
+        
+        console.log('[App] 音频文件:', audioFileName);
+        console.log('[App] 音频 URL:', url);
+        
+        setAudioFile(audioFileName || audioFilePath);
         setAudioUrl(url);
         setAnnotations([]);
         setSelectedAnnotation(null);
         setCurrentTime(0);
         setIsPlaying(false);
+        setWaveformReady(false);
+      } else {
+        console.log('[App] 用户取消了文件选择');
       }
     } catch (error) {
-      console.error('加载音频失败:', error);
+      console.error('[App] 加载音频失败:', error);
+      setError('加载音频失败: ' + error.message);
     } finally {
       setIsLoading(false);
     }
@@ -82,9 +126,20 @@ function App() {
       }
     };
 
-    const savedPath = await window.electronAPI.saveJsonReport(report);
-    if (savedPath) {
-      alert(`报告已导出到: ${savedPath}`);
+    try {
+      console.log('[App] 导出报告:', report);
+      const savedPath = await electronAPI.saveJsonReport(report);
+      if (savedPath) {
+        console.log('[App] 报告已保存到:', savedPath);
+        if (savedPath !== 'downloaded') {
+          alert(`报告已导出到: ${savedPath}`);
+        } else {
+          alert('报告已下载');
+        }
+      }
+    } catch (error) {
+      console.error('[App] 导出报告失败:', error);
+      alert('导出报告失败: ' + error.message);
     }
   }, [annotations, audioFile, duration]);
 
@@ -247,8 +302,42 @@ function App() {
     }
   }, [annotations]);
 
+  useEffect(() => {
+    console.log('[App] 组件挂载');
+    console.log('[App] isElectron:', isElectron());
+    console.log('[App] electronAPI:', electronAPI);
+    
+    return () => {
+      console.log('[App] 组件卸载');
+      if (wavesurferRef.current) {
+        wavesurferRef.current.destroy();
+        wavesurferRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => {
+        setError(null);
+      }, 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
+
   return (
     <div className="app-container">
+      {error && (
+        <div className="error-toast">
+          <span>⚠️</span>
+          <span>{error}</span>
+        </div>
+      )}
+      
+      <div className={`environment-badge ${isElectron() ? 'electron' : 'browser'}`}>
+        {isElectron() ? 'Electron 环境' : '浏览器环境'}
+      </div>
+      
       <TitleBar 
         onLoadAudio={handleLoadAudio}
         onExportReport={handleExportReport}
