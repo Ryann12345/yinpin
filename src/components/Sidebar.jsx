@@ -6,7 +6,9 @@ import {
   ChevronDown, 
   ChevronRight,
   MessageSquare,
-  AlertTriangle
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight as ChevronRightIcon
 } from 'lucide-react';
 import AnnotationPanel from './AnnotationPanel';
 import { ANNOTATION_TYPES, SEVERITY_LEVELS, formatTime, formatDuration } from '../types';
@@ -20,7 +22,14 @@ const Sidebar = ({
   onAddAnnotation,
   selectedRegion,
   setSelectedRegion,
-  regionsRef
+  regionsRef,
+  filterType,
+  filterSeverity,
+  onFilterTypeChange,
+  onFilterSeverityChange,
+  onJumpToNext,
+  onJumpToPrev,
+  currentAnnotationIndex
 }) => {
   const [expandedId, setExpandedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -66,8 +75,15 @@ const Sidebar = ({
     return Object.values(SEVERITY_LEVELS).find(s => s.id === severityId) || SEVERITY_LEVELS.MEDIUM;
   };
 
+  const filteredAnnotations = annotations.filter(annotation => {
+    const typeMatch = filterType === 'all' || annotation.type === filterType;
+    const severityMatch = filterSeverity === 'all' || annotation.severity === filterSeverity;
+    return typeMatch && severityMatch;
+  });
+
   const stats = {
     total: annotations.length,
+    filtered: filteredAnnotations.length,
     byType: Object.fromEntries(
       Object.keys(ANNOTATION_TYPES).map(key => [
         ANNOTATION_TYPES[key].id,
@@ -84,8 +100,72 @@ const Sidebar = ({
           <span className="sidebar-title-text">标注列表</span>
         </div>
         <span className="sidebar-stats">
-          共 {stats.total} 个
+          共 {stats.total} 个{stats.filtered !== stats.total && ` (显示 ${stats.filtered} 个)`}
         </span>
+      </div>
+
+      <div className="filter-bar">
+        <div className="filter-group">
+          <label className="filter-label">类型筛选</label>
+          <select
+            className="filter-select"
+            value={filterType}
+            onChange={(e) => onFilterTypeChange(e.target.value)}
+          >
+            <option value="all">全部类型</option>
+            {Object.values(ANNOTATION_TYPES).map(t => (
+              <option key={t.id} value={t.id}>
+                {t.label} ({stats.byType[t.id] || 0}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="filter-group">
+          <label className="filter-label">严重程度</label>
+          <select
+            className="filter-select"
+            value={filterSeverity}
+            onChange={(e) => onFilterSeverityChange(e.target.value)}
+          >
+            <option value="all">全部程度</option>
+            {Object.values(SEVERITY_LEVELS).map(s => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="navigation-bar">
+        <button
+          className="nav-btn"
+          onClick={onJumpToPrev}
+          disabled={filteredAnnotations.length === 0}
+          title="上一个问题 (Shift+Tab)"
+        >
+          <ChevronLeft size={18} />
+          <span>上一个</span>
+        </button>
+        <div className="nav-info">
+          {filteredAnnotations.length > 0 ? (
+            <span>
+              {currentAnnotationIndex >= 0 ? currentAnnotationIndex + 1 : 0} / {filteredAnnotations.length}
+            </span>
+          ) : (
+            <span className="nav-info-empty">无标注</span>
+          )}
+        </div>
+        <button
+          className="nav-btn"
+          onClick={onJumpToNext}
+          disabled={filteredAnnotations.length === 0}
+          title="下一个问题 (Tab)"
+        >
+          <span>下一个</span>
+          <ChevronRightIcon size={18} />
+        </button>
       </div>
 
       <AnnotationPanel
@@ -101,15 +181,41 @@ const Sidebar = ({
         regionsRef={regionsRef}
       />
 
+      <div className="keyboard-hints">
+        <div className="keyboard-hints-title">快捷键提示</div>
+        <div className="keyboard-hints-list">
+          <div className="keyboard-hint-item">
+            <kbd className="keyboard-key">Space</kbd>
+            <span className="keyboard-hint-text">播放/暂停</span>
+          </div>
+          <div className="keyboard-hint-item">
+            <kbd className="keyboard-key">Tab</kbd>
+            <span className="keyboard-hint-text">下一个标注</span>
+          </div>
+          <div className="keyboard-hint-item">
+            <kbd className="keyboard-key">Shift + Tab</kbd>
+            <span className="keyboard-hint-text">上一个标注</span>
+          </div>
+          <div className="keyboard-hint-item">
+            <kbd className="keyboard-key">Esc</kbd>
+            <span className="keyboard-hint-text">取消选择</span>
+          </div>
+        </div>
+      </div>
+
       <div className="annotations-list">
-        {annotations.length === 0 ? (
+        {filteredAnnotations.length === 0 ? (
           <div className="annotation-empty">
             <MessageSquare className="annotation-empty-icon" />
-            <p className="annotation-empty-text">暂无标注</p>
-            <p className="annotation-empty-hint">在波形上拖动选择区域<br />来添加标注</p>
+            <p className="annotation-empty-text">
+              {annotations.length === 0 ? '暂无标注' : '没有符合筛选条件的标注'}
+            </p>
+            <p className="annotation-empty-hint">
+              {annotations.length === 0 ? '在波形上拖动选择区域<br />来添加标注' : '请调整筛选条件'}
+            </p>
           </div>
         ) : (
-          annotations.map((annotation) => {
+          filteredAnnotations.map((annotation) => {
             const typeInfo = getTypeInfo(annotation.type);
             const severityInfo = getSeverityInfo(annotation.severity);
             const isExpanded = expandedId === annotation.id;
