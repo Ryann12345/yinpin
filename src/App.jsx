@@ -205,7 +205,8 @@ function App() {
     setAnnotations(prev => [...prev, newAnnotation]);
     
     if (regionsRef.current) {
-      const region = regionsRef.current.regions.get(selectedRegion.id);
+      const regions = regionsRef.current.getRegions();
+      const region = regions.find(r => r.id === selectedRegion.id);
       if (region) {
         region.setOptions({
           color: `${ANNOTATION_TYPES[Object.keys(ANNOTATION_TYPES).find(k => ANNOTATION_TYPES[k].id === annotationData.type)]?.color || '#8b5cf6'}40`,
@@ -225,11 +226,9 @@ function App() {
 
     const annotation = annotations.find(a => a.id === id);
     if (annotation && regionsRef.current) {
-      const regionId = Object.keys(regionsRef.current.regions.list).find(
-        rid => regionsRef.current.regions.list[rid].data?.annotationId === id
-      );
-      if (regionId) {
-        const region = regionsRef.current.regions.list[regionId];
+      const regions = regionsRef.current.getRegions();
+      const region = regions.find(r => r.data?.annotationId === id);
+      if (region) {
         if (updates.type) {
           region.setOptions({
             color: `${ANNOTATION_TYPES[Object.keys(ANNOTATION_TYPES).find(k => ANNOTATION_TYPES[k].id === updates.type)]?.color || '#8b5cf6'}40`
@@ -250,11 +249,10 @@ function App() {
   const handleDeleteAnnotation = useCallback((id) => {
     const annotation = annotations.find(a => a.id === id);
     if (annotation && regionsRef.current) {
-      const regionId = Object.keys(regionsRef.current.regions.list).find(
-        rid => regionsRef.current.regions.list[rid].data?.annotationId === id
-      );
-      if (regionId) {
-        regionsRef.current.regions.list[regionId].remove();
+      const regions = regionsRef.current.getRegions();
+      const region = regions.find(r => r.data?.annotationId === id);
+      if (region) {
+        region.remove();
       }
     }
 
@@ -283,11 +281,9 @@ function App() {
     if (wavesurferRef.current) {
       wavesurferRef.current.setTime(annotation.start);
       if (regionsRef.current) {
-        const regionId = Object.keys(regionsRef.current.regions.list).find(
-          rid => regionsRef.current.regions.list[rid].data?.annotationId === annotation.id
-        );
-        if (regionId) {
-          const region = regionsRef.current.regions.list[regionId];
+        const regions = regionsRef.current.getRegions();
+        const region = regions.find(r => r.data?.annotationId === annotation.id);
+        if (region) {
           region.setOptions({ color: `${ANNOTATION_TYPES[Object.keys(ANNOTATION_TYPES).find(k => ANNOTATION_TYPES[k].id === annotation.type)]?.color || '#8b5cf6'}70` });
           region.update();
           
@@ -460,11 +456,10 @@ function App() {
           break;
         case 'Escape':
           if (selectedRegion && regionsRef.current) {
-            const regionId = Object.keys(regionsRef.current.regions.list).find(
-              rid => !regionsRef.current.regions.list[rid].data?.annotationId
-            );
-            if (regionId) {
-              regionsRef.current.regions.list[regionId].remove();
+            const regions = regionsRef.current.getRegions();
+            const tempRegion = regions.find(r => !r.data?.annotationId);
+            if (tempRegion) {
+              tempRegion.remove();
             }
             setSelectedRegion(null);
           }

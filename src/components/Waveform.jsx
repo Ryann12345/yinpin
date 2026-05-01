@@ -242,7 +242,8 @@ const Waveform = ({
   const clearAllRegions = useCallback(() => {
     if (regionsRef.current) {
       try {
-        regionsRef.current.regions.clear();
+        const regions = regionsRef.current.getRegions();
+        regions.forEach(region => region.remove());
       } catch (err) {
         console.error('[Waveform] 清除 regions 错误:', err);
       }
@@ -277,11 +278,10 @@ const Waveform = ({
   const handleContainerClick = useCallback((e) => {
     if (selectedRegion && regionsRef.current) {
       try {
-        const regionId = Object.keys(regionsRef.current.regions.list).find(
-          rid => !regionsRef.current.regions.list[rid].data?.annotationId
-        );
-        if (regionId) {
-          regionsRef.current.regions.list[regionId].remove();
+        const regions = regionsRef.current.getRegions();
+        const tempRegion = regions.find(r => !r.data?.annotationId);
+        if (tempRegion) {
+          tempRegion.remove();
           setSelectedRegion(null);
         }
       } catch (err) {
