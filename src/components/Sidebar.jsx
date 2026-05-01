@@ -8,7 +8,9 @@ import {
   MessageSquare,
   AlertTriangle,
   ChevronLeft,
-  ChevronRight as ChevronRightIcon
+  ChevronRight as ChevronRightIcon,
+  Plus,
+  Info
 } from 'lucide-react';
 import AnnotationPanel from './AnnotationPanel';
 import { ANNOTATION_TYPES, SEVERITY_LEVELS, formatTime, formatDuration } from '../types';
@@ -167,6 +169,35 @@ const Sidebar = ({
           <ChevronRightIcon size={18} />
         </button>
       </div>
+
+      {!selectedRegion && !editingId && (
+        <div className="add-annotation-section">
+          <button
+            className="add-annotation-btn"
+            disabled={true}
+            title="请先在波形上拖动选择区域"
+          >
+            <Plus size={18} />
+            <span>新增标注</span>
+          </button>
+          <div className="add-annotation-hint">
+            <Info size={14} />
+            <span>请在波形上拖动鼠标选择区域来添加标注</span>
+          </div>
+        </div>
+      )}
+
+      {selectedRegion && !editingId && (
+        <div className="add-annotation-section active">
+          <button
+            className="add-annotation-btn active"
+            title="继续填写标注信息"
+          >
+            <Plus size={18} />
+            <span>已选择区域，填写标注信息</span>
+          </button>
+        </div>
+      )}
 
       <AnnotationPanel
         selectedRegion={selectedRegion}
