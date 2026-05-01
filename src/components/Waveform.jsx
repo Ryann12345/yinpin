@@ -157,6 +157,12 @@ const Waveform = ({
       regions.on('region-created', (region) => {
         console.log('[Waveform] region-created:', region);
         if (!region.data?.annotationId) {
+          region.setOptions({
+            color: 'rgba(0, 212, 255, 0.3)',
+            borderColor: '#00d4ff',
+            borderWidth: 2
+          });
+          region.update();
           onRegionCreated(region);
         }
       });

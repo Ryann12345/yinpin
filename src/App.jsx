@@ -25,6 +25,10 @@ function App() {
   const [waveformReady, setWaveformReady] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  
+  const [filterType, setFilterType] = useState('all');
+  const [filterSeverity, setFilterSeverity] = useState('all');
+  const [currentAnnotationIndex, setCurrentAnnotationIndex] = useState(-1);
 
   const wavesurferRef = useRef(null);
   const regionsRef = useRef(null);
@@ -97,32 +101,76 @@ function App() {
       return;
     }
 
+    const sortedAnnotations = [...annotations].sort((a, b) => a.start - b.start);
+    
+    const statsByType = Object.entries(ANNOTATION_TYPES).map(([key, type]) => ({
+      id: type.id,
+      label: type.label,
+      color: type.color,
+      count: annotations.filter(a => a.type === type.id).length,
+      totalDuration: annotations
+        .filter(a => a.type === type.id)
+        .reduce((sum, a) => sum + (a.end - a.start), 0)
+    }));
+
+    const statsBySeverity = Object.entries(SEVERITY_LEVELS).map(([key, severity]) => ({
+      id: severity.id,
+      label: severity.label,
+      color: severity.color,
+      weight: severity.weight,
+      count: annotations.filter(a => a.severity === severity.id).length,
+      totalDuration: annotations
+        .filter(a => a.severity === severity.id)
+        .reduce((sum, a) => sum + (a.end - a.start), 0)
+    }));
+
+    const totalAnnotationDuration = annotations.reduce(
+      (sum, a) => sum + (a.end - a.start), 
+      0
+    );
+
     const report = {
       version: '1.0.0',
       exportedAt: new Date().toISOString(),
-      audioFile: audioFile,
-      duration: duration,
-      annotations: annotations.map(ann => ({
-        ...ann,
+      audioFile: {
+        name: typeof audioFile === 'string' ? audioFile.split(/[/\\]/).pop() : audioFile,
+        fullPath: audioFile
+      },
+      duration: {
+        seconds: duration,
+        formatted: formatTime(duration),
+        humanReadable: formatDuration(duration)
+      },
+      annotations: sortedAnnotations.map(ann => ({
+        id: ann.id,
+        type: ann.type,
+        typeLabel: Object.values(ANNOTATION_TYPES).find(t => t.id === ann.type)?.label || ann.type,
+        severity: ann.severity,
+        severityLabel: Object.values(SEVERITY_LEVELS).find(s => s.id === ann.severity)?.label || ann.severity,
+        start: ann.start,
+        end: ann.end,
         formattedStart: formatTime(ann.start),
         formattedEnd: formatTime(ann.end),
         duration: ann.end - ann.start,
-        formattedDuration: formatDuration(ann.end - ann.start)
+        formattedDuration: formatDuration(ann.end - ann.start),
+        note: ann.note || '',
+        createdAt: ann.createdAt
       })),
       stats: {
         totalAnnotations: annotations.length,
-        byType: Object.fromEntries(
-          Object.keys(ANNOTATION_TYPES).map(key => [
-            ANNOTATION_TYPES[key].id,
-            annotations.filter(a => a.type === ANNOTATION_TYPES[key].id).length
-          ])
-        ),
-        bySeverity: Object.fromEntries(
-          Object.keys(SEVERITY_LEVELS).map(key => [
-            SEVERITY_LEVELS[key].id,
-            annotations.filter(a => a.severity === SEVERITY_LEVELS[key].id).length
-          ])
-        )
+        totalAnnotationDuration: totalAnnotationDuration,
+        formattedTotalAnnotationDuration: formatDuration(totalAnnotationDuration),
+        byType: statsByType,
+        bySeverity: statsBySeverity,
+        summary: {
+          mostCommonType: statsByType.reduce(
+            (max, t) => t.count > max.count ? t : max, 
+            statsByType[0]
+          )?.id,
+          highestSeverityCount: statsBySeverity.find(s => s.id === 'high')?.count || 0,
+          mediumSeverityCount: statsBySeverity.find(s => s.id === 'medium')?.count || 0,
+          lowSeverityCount: statsBySeverity.find(s => s.id === 'low')?.count || 0
+        }
       }
     };
 
@@ -216,7 +264,21 @@ function App() {
     }
   }, [annotations, selectedAnnotation]);
 
+  const getFilteredAnnotations = useCallback(() => {
+    return annotations.filter(annotation => {
+      const typeMatch = filterType === 'all' || annotation.type === filterType;
+      const severityMatch = filterSeverity === 'all' || annotation.severity === filterSeverity;
+      return typeMatch && severityMatch;
+    }).sort((a, b) => a.start - b.start);
+  }, [annotations, filterType, filterSeverity]);
+
   const handleJumpToAnnotation = useCallback((annotation) => {
+    const filtered = getFilteredAnnotations();
+    const index = filtered.findIndex(a => a.id === annotation.id);
+    if (index !== -1) {
+      setCurrentAnnotationIndex(index);
+    }
+    
     setSelectedAnnotation(annotation);
     if (wavesurferRef.current) {
       wavesurferRef.current.setTime(annotation.start);
@@ -236,7 +298,43 @@ function App() {
         }
       }
     }
-  }, []);
+  }, [getFilteredAnnotations]);
+
+  const handleJumpToNextAnnotation = useCallback(() => {
+    const filtered = getFilteredAnnotations();
+    if (filtered.length === 0) return;
+    
+    let nextIndex = currentAnnotationIndex + 1;
+    if (nextIndex >= filtered.length) {
+      nextIndex = 0;
+    }
+    
+    setCurrentAnnotationIndex(nextIndex);
+    const nextAnnotation = filtered[nextIndex];
+    setSelectedAnnotation(nextAnnotation);
+    
+    if (wavesurferRef.current) {
+      wavesurferRef.current.setTime(nextAnnotation.start);
+    }
+  }, [getFilteredAnnotations, currentAnnotationIndex]);
+
+  const handleJumpToPrevAnnotation = useCallback(() => {
+    const filtered = getFilteredAnnotations();
+    if (filtered.length === 0) return;
+    
+    let prevIndex = currentAnnotationIndex - 1;
+    if (prevIndex < 0) {
+      prevIndex = filtered.length - 1;
+    }
+    
+    setCurrentAnnotationIndex(prevIndex);
+    const prevAnnotation = filtered[prevIndex];
+    setSelectedAnnotation(prevAnnotation);
+    
+    if (wavesurferRef.current) {
+      wavesurferRef.current.setTime(prevAnnotation.start);
+    }
+  }, [getFilteredAnnotations, currentAnnotationIndex]);
 
   const handlePlay = useCallback(() => {
     if (wavesurferRef.current) {
@@ -325,6 +423,71 @@ function App() {
     }
   }, [error]);
 
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') {
+        return;
+      }
+
+      switch (e.key) {
+        case ' ':
+          e.preventDefault();
+          if (isPlaying) {
+            handlePause();
+          } else {
+            handlePlay();
+          }
+          break;
+        case 'Tab':
+          e.preventDefault();
+          if (e.shiftKey) {
+            handleJumpToPrevAnnotation();
+          } else {
+            handleJumpToNextAnnotation();
+          }
+          break;
+        case 'ArrowLeft':
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            handleJumpToPrevAnnotation();
+          }
+          break;
+        case 'ArrowRight':
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            handleJumpToNextAnnotation();
+          }
+          break;
+        case 'Escape':
+          if (selectedRegion && regionsRef.current) {
+            const regionId = Object.keys(regionsRef.current.regions.list).find(
+              rid => !regionsRef.current.regions.list[rid].data?.annotationId
+            );
+            if (regionId) {
+              regionsRef.current.regions.list[regionId].remove();
+            }
+            setSelectedRegion(null);
+          }
+          setSelectedAnnotation(null);
+          break;
+        default:
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isPlaying, 
+    handlePlay, 
+    handlePause, 
+    handleJumpToNextAnnotation, 
+    handleJumpToPrevAnnotation,
+    selectedRegion,
+    regionsRef,
+    setSelectedRegion
+  ]);
+
   return (
     <div className="app-container">
       {error && (
@@ -395,6 +558,13 @@ function App() {
           selectedRegion={selectedRegion}
           setSelectedRegion={setSelectedRegion}
           regionsRef={regionsRef}
+          filterType={filterType}
+          filterSeverity={filterSeverity}
+          onFilterTypeChange={setFilterType}
+          onFilterSeverityChange={setFilterSeverity}
+          onJumpToNext={handleJumpToNextAnnotation}
+          onJumpToPrev={handleJumpToPrevAnnotation}
+          currentAnnotationIndex={currentAnnotationIndex}
         />
       </div>
     </div>
