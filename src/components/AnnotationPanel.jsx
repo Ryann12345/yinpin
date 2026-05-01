@@ -49,11 +49,10 @@ const AnnotationPanel = ({
 
   const handleCancel = () => {
     if (selectedRegion && regionsRef.current) {
-      const regionId = Object.keys(regionsRef.current.regions.list).find(
-        rid => !regionsRef.current.regions.list[rid].data?.annotationId
-      );
-      if (regionId) {
-        regionsRef.current.regions.list[regionId].remove();
+      const regions = regionsRef.current.getRegions();
+      const tempRegion = regions.find(r => !r.data?.annotationId);
+      if (tempRegion) {
+        tempRegion.remove();
       }
     }
     resetForm();

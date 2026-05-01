@@ -27,6 +27,7 @@ const PlayerControls = ({
   const [isDragging, setIsDragging] = useState(false);
 
   const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const volumePercent = Math.round(volume * 100);
 
   const handleProgressClick = (e) => {
     if (!waveformReady || duration <= 0) return;
@@ -104,93 +105,110 @@ const PlayerControls = ({
 
   return (
     <div className="player-controls">
-      <div className="progress-bar">
-        <span className="time-display">{formatTime(currentTime)}</span>
+      <div className="player-top-row">
+        <span className="player-time-display current-time">
+          {formatTime(currentTime)}
+        </span>
         
         <div 
           ref={progressRef}
-          className="progress-track"
+          className="player-progress-track"
           onMouseDown={handleProgressMouseDown}
           onMouseMove={handleProgressMouseMove}
           onMouseUp={handleProgressMouseUp}
         >
           <div 
-            className="progress-fill"
+            className="player-progress-fill"
             style={{ width: `${progress}%` }}
           >
-            <div className="progress-thumb"></div>
+            <div className="player-progress-thumb"></div>
           </div>
         </div>
         
-        <span className="time-display">{formatTime(duration)}</span>
+        <span className="player-time-display duration-time">
+          {formatTime(duration)}
+        </span>
       </div>
 
-      <div className="controls-row">
-        <div className="playback-controls">
+      <div className="player-bottom-row">
+        <div className="player-playback-controls">
           <button 
-            className="control-btn"
+            className="player-control-btn skip-btn"
             onClick={handleSkipBack}
             disabled={!waveformReady}
-            title="后退 5 秒"
+            title="后退 5 秒 (←)"
           >
-            <SkipBack size={18} />
+            <SkipBack size={20} />
           </button>
           
           <button 
-            className="control-btn control-btn-play"
+            className="player-control-btn play-btn"
             onClick={handleTogglePlay}
             disabled={!waveformReady}
-            title={isPlaying ? '暂停' : '播放'}
+            title={isPlaying ? '暂停 (空格)' : '播放 (空格)'}
           >
-            {isPlaying ? <Pause size={20} /> : <Play size={20} />}
+            {isPlaying ? <Pause size={28} /> : <Play size={28} />}
           </button>
           
           <button 
-            className="control-btn"
+            className="player-control-btn skip-btn"
             onClick={handleSkipForward}
             disabled={!waveformReady}
-            title="前进 5 秒"
+            title="前进 5 秒 (→)"
           >
-            <SkipForward size={18} />
+            <SkipForward size={20} />
           </button>
         </div>
 
-        <div className="volume-control">
-          <button 
-            className="control-btn"
-            onClick={() => onVolumeChange(volume === 0 ? 1 : 0)}
-            disabled={!waveformReady}
-          >
-            {volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
-          </button>
-          
-          <input
-            type="range"
-            className="volume-slider"
-            min="0"
-            max="1"
-            step="0.01"
-            value={volume}
-            onChange={(e) => onVolumeChange(parseFloat(e.target.value))}
-            disabled={!waveformReady}
-          />
-        </div>
+        <div className="player-right-controls">
+          <div className="player-volume-control">
+            <button 
+              className="player-volume-btn"
+              onClick={() => onVolumeChange(volume === 0 ? 1 : 0)}
+              disabled={!waveformReady}
+              title={volume === 0 ? '取消静音' : '静音'}
+            >
+              {volume === 0 ? <VolumeX size={20} /> : <Volume2 size={20} />}
+            </button>
+            
+            <div className="player-volume-slider-container">
+              <input
+                type="range"
+                className="player-volume-slider"
+                min="0"
+                max="1"
+                step="0.01"
+                value={volume}
+                onChange={(e) => onVolumeChange(parseFloat(e.target.value))}
+                disabled={!waveformReady}
+              />
+              <div 
+                className="player-volume-fill"
+                style={{ width: `${volumePercent}%` }}
+              ></div>
+            </div>
+            
+            <span className="player-volume-value">
+              {volumePercent}%
+            </span>
+          </div>
 
-        <div className="rate-control">
-          <Gauge size={18} className="rate-icon" style={{ color: 'var(--text-secondary)' }} />
-          
-          <select
-            className="rate-select"
-            value={playbackRate}
-            onChange={(e) => onPlaybackRateChange(parseFloat(e.target.value))}
-            disabled={!waveformReady}
-          >
-            {PLAYBACK_RATES.map(rate => (
-              <option key={rate} value={rate}>
-                {rate}x
-              </option>
-            ))}
-          </select>
+          <div className="player-rate-control">
+            <Gauge size={18} className="player-rate-icon" />
+            
+            <select
+              className="player-rate-select"
+              value={playbackRate}
+              onChange={(e) => onPlaybackRateChange(parseFloat(e.target.value))}
+              disabled={!waveformReady}
+            >
+              {PLAYBACK_RATES.map(rate => (
+                <option key={rate} value={rate}>
+                  {rate}x
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
     </div>

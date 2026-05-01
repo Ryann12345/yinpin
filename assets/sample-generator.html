@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>样例音频生成器</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        .description {
+            color: #666;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        button {
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #00d4ff 0%, #8b5cf6 100%);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4);
+        }
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        .audio-player {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+        .audio-player audio {
+            width: 100%;
+        }
+        .download-link {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: #10b981;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+        .download-link:hover {
+            background: #059669;
+        }
+        .tips {
+            margin-top: 30px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 6px;
+            border-left: 4px solid #ffc107;
+        }
+        .tips h3 {
+            margin-top: 0;
+            color: #856404;
+        }
+        .tips p {
+            margin: 5px 0;
+            color: #856404;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵 样例音频生成器</h1>
+        <div class="description">
+            <p>这个工具可以生成用于测试音频审稿工具的样例音频。生成的音频包含不同类型的测试片段，您可以用它来测试标注、筛选、导航等功能。</p>
+        </div>
+
+        <div class="controls">
+            <button class="btn-primary" id="generateBtn">生成测试音频</button>
+            <button class="btn-secondary" id="playBtn" disabled>播放预览</button>
+        </div>
+
+        <div class="audio-player" id="audioPlayer" style="display: none;">
+            <h3>生成的音频：</h3>
+            <audio id="audioElement" controls></audio>
+            <br>
+            <a id="downloadLink" class="download-link" download="sample-audio.mp3">下载 MP3 文件</a>
+        </div>
+
+        <div class="tips">
+            <h3>💡 使用提示</h3>
+            <p>1. 点击"生成测试音频"按钮生成样例音频</p>
+            <p>2. 点击"播放预览"可以先听一下效果</p>
+            <p>3. 点击"下载 MP3 文件"保存到本地</p>
+            <p>4. 在音频审稿工具中导入下载的 MP3 文件进行测试</p>
+            <p><strong>生成的音频包含：</strong>10秒静音、1秒440Hz提示音、5秒静音、1秒880Hz提示音、5秒静音、1秒660Hz提示音、5秒静音</p>
+        </div>
+    </div>
+
+    <script>
+        let audioContext;
+        let audioBuffer;
+        let wavBlob;
+
+        document.getElementById('generateBtn').addEventListener('click', generateAudio);
+        document.getElementById('playBtn').addEventListener('click', playAudio);
+
+        function generateAudio() {
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            
+            const sampleRate = audioContext.sampleRate;
+            const totalDuration = 33;
+            const totalSamples = sampleRate * totalDuration;
+            
+            audioBuffer = audioContext.createBuffer(2, totalSamples, sampleRate);
+            
+            const leftChannel = audioBuffer.getChannelData(0);
+            const rightChannel = audioBuffer.getChannelData(1);
+            
+            const segments = [
+                { start: 0, duration: 10, type: 'silence' },
+                { start: 10, duration: 1, type: 'tone', freq: 440 },
+                { start: 11, duration: 5, type: 'silence' },
+                { start: 16, duration: 1, type: 'tone', freq: 880 },
+                { start: 17, duration: 5, type: 'silence' },
+                { start: 22, duration: 1, type: 'tone', freq: 660 },
+                { start: 23, duration: 10, type: 'silence' }
+            ];
+            
+            segments.forEach(segment => {
+                const startSample = Math.floor(segment.start * sampleRate);
+                const durationSamples = Math.floor(segment.duration * sampleRate);
+                
+                for (let i = 0; i < durationSamples; i++) {
+                    const sampleIndex = startSample + i;
+                    if (sampleIndex >= totalSamples) break;
+                    
+                    if (segment.type === 'silence') {
+                        leftChannel[sampleIndex] = 0;
+                        rightChannel[sampleIndex] = 0;
+                    } else if (segment.type === 'tone') {
+                        const t = i / sampleRate;
+                        const fadeIn = Math.min(1, t * 10);
+                        const fadeOut = Math.min(1, (segment.duration - t) * 10);
+                        const envelope = fadeIn * fadeOut;
+                        
+                        const sample = Math.sin(2 * Math.PI * segment.freq * t) * 0.5 * envelope;
+                        leftChannel[sampleIndex] = sample;
+                        rightChannel[sampleIndex] = sample;
+                    }
+                }
+            });
+            
+            wavBlob = audioBufferToWav(audioBuffer);
+            
+            const audioUrl = URL.createObjectURL(wavBlob);
+            document.getElementById('audioElement').src = audioUrl;
+            document.getElementById('downloadLink').href = audioUrl;
+            document.getElementById('audioPlayer').style.display = 'block';
+            document.getElementById('playBtn').disabled = false;
+            
+            alert('音频生成成功！您可以播放预览或下载 MP3 文件。');
+        }
+
+        function playAudio() {
+            if (audioBuffer && audioContext) {
+                const source = audioContext.createBufferSource();
+                source.buffer = audioBuffer;
+                source.connect(audioContext.destination);
+                source.start();
+            }
+        }
+
+        function audioBufferToWav(buffer) {
+            const numChannels = buffer.numberOfChannels;
+            const sampleRate = buffer.sampleRate;
+            const format = 1;
+            const bitDepth = 16;
+            
+            const bytesPerSample = bitDepth / 8;
+            const blockAlign = numChannels * bytesPerSample;
+            
+            const dataLength = buffer.length * blockAlign;
+            const bufferLength = 44 + dataLength;
+            
+            const arrayBuffer = new ArrayBuffer(bufferLength);
+            const view = new DataView(arrayBuffer);
+            
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + dataLength, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, format, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * blockAlign, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitDepth, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, dataLength, true);
+            
+            let offset = 44;
+            for (let i = 0; i < buffer.length; i++) {
+                for (let channel = 0; channel < numChannels; channel++) {
+                    const sample = buffer.getChannelData(channel)[i];
+                    const intSample = Math.max(-1, Math.min(1, sample));
+                    view.setInt16(offset, intSample < 0 ? intSample * 0x8000 : intSample * 0x7FFF, true);
+                    offset += 2;
+                }
+            }
+            
+            return new Blob([arrayBuffer], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+    </script>
+</body>
+</html>
